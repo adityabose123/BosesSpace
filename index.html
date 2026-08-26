@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Edge of Everything</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg-void:#050a17;
+    --bg-black:#000000;
+    --twilight:#0b1e3d;
+    --accent:#f4a93b;
+    --accent-dim:#c97d1f;
+    --ink:#e8ecf1;
+    --ink-dim:#6c7a96;
+    --line:rgba(232,236,241,0.14);
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  @media (prefers-reduced-motion: reduce){ html{scroll-behavior:auto;} }
+  body{
+    background:var(--bg-black);
+    color:var(--ink);
+    font-family:'Inter',sans-serif;
+    overflow-x:hidden;
+  }
+  canvas#stars{
+    position:fixed;
+    top:0;left:0;
+    width:100vw;height:100vh;
+    z-index:0;
+  }
+  .atmosphere{
+    position:fixed;
+    top:0;left:0;
+    width:100vw;height:100vh;
+    z-index:1;
+    pointer-events:none;
+    background:radial-gradient(ellipse at 50% 0%, rgba(70,140,220,0.55) 0%, rgba(30,70,130,0.25) 35%, rgba(5,10,23,0) 70%);
+    transition:opacity 0.1s linear;
+  }
+  main{position:relative;z-index:2;}
+
+  /* HUD */
+  .hud{
+    position:fixed;
+    top:20px;left:20px;
+    z-index:10;
+    font-family:'IBM Plex Mono',monospace;
+    background:rgba(5,10,23,0.55);
+    border:1px solid var(--line);
+    backdrop-filter:blur(6px);
+    padding:12px 16px;
+    border-radius:2px;
+    min-width:200px;
+  }
+  .hud-label{
+    font-size:10px;
+    letter-spacing:0.14em;
+    color:var(--ink-dim);
+    text-transform:uppercase;
+  }
+  .hud-value{
+    font-size:26px;
+    font-weight:600;
+    color:var(--accent);
+    line-height:1.3;
+    white-space:nowrap;
+  }
+  .hud-zone{
+    font-size:11px;
+    letter-spacing:0.1em;
+    color:var(--ink-dim);
+    margin-top:6px;
+    text-transform:uppercase;
+    border-top:1px solid var(--line);
+    padding-top:6px;
+  }
+
+  /* Trajectory bar */
+  .trajectory{
+    position:fixed;
+    top:0;right:28px;
+    width:2px;height:100vh;
+    z-index:10;
+    background:var(--line);
+  }
+  .trajectory .tick{
+    position:absolute;
+    right:-3px;
+    width:8px;height:1px;
+    background:var(--ink-dim);
+    opacity:0.7;
+  }
+  .trajectory .dot{
+    position:absolute;
+    right:-5px;
+    width:12px;height:12px;
+    border-radius:50%;
+    background:var(--accent);
+    box-shadow:0 0 12px 3px rgba(244,169,59,0.7);
+    transform:translateY(-6px);
+    transition:top 0.05s linear;
+  }
+  @media (max-width: 720px){
+    .trajectory{display:none;}
+  }
+
+  section{
+    position:relative;
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:80px 24px;
+  }
+
+  /* Hero */
+  .hero{
+    flex-direction:column;
+    text-align:center;
+    gap:18px;
+  }
+  .eyebrow{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:12px;
+    letter-spacing:0.2em;
+    color:var(--ink-dim);
+    text-transform:uppercase;
+  }
+  h1{
+    font-family:'Space Grotesk',sans-serif;
+    font-weight:700;
+    font-size:clamp(40px,8vw,88px);
+    line-height:1.02;
+    max-width:900px;
+  }
+  .hero p{
+    max-width:520px;
+    color:var(--ink-dim);
+    font-size:16px;
+    line-height:1.6;
+  }
+  .scroll-cue{
+    margin-top:24px;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:12px;
+    color:var(--ink-dim);
+    letter-spacing:0.1em;
+    animation:bob 1.8s ease-in-out infinite;
+  }
+  @keyframes bob{
+    0%,100%{transform:translateY(0);}
+    50%{transform:translateY(6px);}
+  }
+  @media (prefers-reduced-motion: reduce){ .scroll-cue{animation:none;} }
+
+  /* Milestone sections */
+  .milestone{
+    flex-direction:column;
+    text-align:center;
+    gap:14px;
+  }
+  .milestone-content{
+    max-width:560px;
+    opacity:0;
+    transform:translateY(24px);
+    transition:opacity 0.7s ease, transform 0.7s ease;
+  }
+  .milestone-content.in-view{
+    opacity:1;
+    transform:translateY(0);
+  }
+  @media (prefers-reduced-motion: reduce){
+    .milestone-content{transition:none; opacity:1; transform:none;}
+  }
+  .icon-wrap{
+    width:56px;height:56px;
+    margin:0 auto 18px;
+    color:var(--accent);
+  }
+  .icon-wrap svg{width:100%;height:100%;}
+  .milestone-dist{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:13px;
+    letter-spacing:0.12em;
+    color:var(--accent-dim);
+    text-transform:uppercase;
+    margin-bottom:6px;
+  }
+  .milestone-dist .badge{
+    color:var(--ink);
+    background:rgba(232,236,241,0.1);
+    border:1px solid var(--line);
+    padding:2px 8px;
+    border-radius:20px;
+    font-size:10px;
+    letter-spacing:0.1em;
+  }
+  .milestone h2{
+    font-family:'Space Grotesk',sans-serif;
+    font-weight:600;
+    font-size:clamp(26px,4vw,42px);
+    margin-bottom:8px;
+  }
+  .milestone p{
+    color:var(--ink-dim);
+    font-size:16px;
+    line-height:1.65;
+  }
+
+  /* Outro */
+  .outro{
+    flex-direction:column;
+    text-align:center;
+    gap:16px;
+  }
+  .outro h2{
+    font-family:'Space Grotesk',sans-serif;
+    font-weight:700;
+    font-size:clamp(30px,5vw,52px);
+    max-width:700px;
+  }
+  .outro p{
+    max-width:540px;
+    color:var(--ink-dim);
+    font-size:16px;
+    line-height:1.65;
+  }
+  .restart{
+    margin-top:12px;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:12px;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    color:var(--ink);
+    background:transparent;
+    border:1px solid var(--line);
+    padding:12px 22px;
+    border-radius:2px;
+    cursor:pointer;
+  }
+  .restart:hover{border-color:var(--accent); color:var(--accent);}
+  .restart:focus-visible{outline:2px solid var(--accent); outline-offset:2px;}
+</style>
+</head>
+<body>
+
+<canvas id="stars"></canvas>
+<div class="atmosphere" id="atmosphere"></div>
+
+<div class="hud">
+  <div class="hud-label">Distance from Earth's surface</div>
+  <div class="hud-value" id="hud-value">0 km</div>
+  <div class="hud-zone" id="hud-zone">Earth's surface</div>
+</div>
+
+<div class="trajectory" id="trajectory">
+  <div class="dot" id="traj-dot" style="top:0%"></div>
+</div>
+
+<main>
+  <section class="hero">
+    <div class="eyebrow">an interactive ascent</div>
+    <h1>The Edge of Everything</h1>
+    <p>From the ground beneath your feet to the edge of what can ever be seen. Scroll to travel outward — the readout in the corner tracks exactly how far you've gone.</p>
+    <div class="scroll-cue">↓ scroll to launch</div>
+  </section>
+
+  <section class="outro" id="outro-section" style="display:none;">
+    <h2>You've reached the edge of the observable universe.</h2>
+    <p>This isn't the edge of the universe itself — just the edge of what light has had time to reach us since the Big Bang. Space has expanded so much since then that this boundary now sits farther away than the universe is old. Everything beyond it may exist. We'll just never see it.</p>
+    <button class="restart" id="restart-btn">Back to Earth ↑</button>
+  </section>
+</main>
+
+<script>
+// ---------- Data ----------
+const AU = 149597870.7;
+const LY = 9.4607e12;
+
+const ICONS = {
+  edge: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="30" x2="42" y2="30" stroke-dasharray="4 4"/><path d="M17 21 L24 12 L31 21"/><line x1="24" y1="12" x2="24" y2="4"/></svg>`,
+  satellite: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="19" y="19" width="10" height="10"/><rect x="2" y="16" width="14" height="16"/><rect x="32" y="16" width="14" height="16"/><line x1="16" y1="24" x2="19" y2="24"/><line x1="29" y1="24" x2="32" y2="24"/><line x1="24" y1="19" x2="24" y2="10"/><circle cx="24" cy="8" r="2"/></svg>`,
+  dish: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 30 Q24 6 42 30"/><line x1="24" y1="24" x2="24" y2="38"/><circle cx="24" cy="41" r="2"/><line x1="24" y1="24" x2="35" y2="13"/></svg>`,
+  moon: `<svg viewBox="0 0 48 48" fill="currentColor" stroke="none"><path d="M28 6a18 18 0 1 0 0 36 14 14 0 0 1 0-36z"/></svg>`,
+  sun: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="24" cy="24" r="9"/><g><line x1="24" y1="2" x2="24" y2="9"/><line x1="24" y1="39" x2="24" y2="46"/><line x1="2" y1="24" x2="9" y2="24"/><line x1="39" y1="24" x2="46" y2="24"/><line x1="8" y1="8" x2="13" y2="13"/><line x1="35" y1="35" x2="40" y2="40"/><line x1="40" y1="8" x2="35" y2="13"/><line x1="13" y1="35" x2="8" y2="40"/></g></svg>`,
+  planet: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="24" cy="24" r="13"/><path d="M12 20 Q24 26 36 20" opacity="0.55"/></svg>`,
+  ringplanet: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><ellipse cx="24" cy="27" rx="21" ry="6" transform="rotate(-15 24 27)" opacity="0.7"/><circle cx="24" cy="23" r="10"/></svg>`,
+  probe: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="19" y="19" width="10" height="8"/><line x1="24" y1="19" x2="10" y2="5"/><line x1="24" y1="19" x2="38" y2="5"/><circle cx="24" cy="34" r="6"/></svg>`,
+  oort: `<svg viewBox="0 0 48 48" fill="currentColor" stroke="none"><circle cx="24" cy="24" r="2.6"/><circle cx="24" cy="6" r="1.6"/><circle cx="38" cy="12" r="1.6"/><circle cx="44" cy="24" r="1.6"/><circle cx="38" cy="36" r="1.6"/><circle cx="24" cy="42" r="1.6"/><circle cx="10" cy="36" r="1.6"/><circle cx="4" cy="24" r="1.6"/><circle cx="10" cy="12" r="1.6"/></svg>`,
+  star: `<svg viewBox="0 0 48 48" fill="currentColor" stroke="none"><path d="M24 3 L27.5 20 L45 24 L27.5 28 L24 45 L20.5 28 L3 24 L20.5 20 Z"/></svg>`,
+  galaxy: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><g transform="rotate(20 24 24)"><ellipse cx="24" cy="24" rx="19" ry="6.5"/><path d="M8 24 Q24 9 40 24" opacity="0.55"/><path d="M8 24 Q24 39 40 24" opacity="0.55"/></g><circle cx="24" cy="24" r="2" fill="currentColor" stroke="none"/></svg>`,
+  universe: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="24" cy="24" r="4" fill="currentColor" stroke="none"/><circle cx="24" cy="24" r="13" opacity="0.6"/><circle cx="24" cy="24" r="21" opacity="0.3"/></svg>`
+};
+
+const MILESTONES = [
+  { name:"The Kármán Line", km:100, icon:"edge", manmade:false,
+    fact:"This is the internationally recognized edge of space. Cross it and you're officially an astronaut — below it, air is still thick enough to lift a wing; above it, only rockets work." },
+  { name:"The International Space Station", km:408, icon:"satellite", manmade:true,
+    fact:"Home to astronauts for over two decades, the ISS moves so fast it circles the Earth every 90 minutes — a sunrise and sunset, 16 times a day." },
+  { name:"Hubble Space Telescope", km:535, icon:"satellite", manmade:true,
+    fact:"Launched in 1990 and orbiting just above the ISS, Hubble has made over 1.5 million observations, reshaping our view of everything from nearby planets to galaxies billions of light-years away." },
+  { name:"The GPS Satellite Constellation", km:20200, icon:"dish", manmade:true,
+    fact:"Circling twice a day in medium Earth orbit, this constellation lets a phone in your pocket pinpoint its location to within a few meters, anywhere on the planet." },
+  { name:"Geostationary Orbit", km:35786, icon:"dish", manmade:true,
+    fact:"At this exact altitude, a satellite's orbit matches Earth's rotation, so it hovers over the same spot forever. Nearly every weather and TV satellite lives here." },
+  { name:"The Moon", km:384400, icon:"moon", manmade:false,
+    fact:"Sunlight takes about 1.3 seconds to reach here. Apollo astronauts made the trip in roughly three days — still the farthest humans have ever traveled from home." },
+  { name:"James Webb Space Telescope", km:1500000, icon:"satellite", manmade:true,
+    fact:"Webb sits at a gravitational balance point called L2, always in Earth's shadow, cold enough to see the faint infrared glow of galaxies that formed over 13 billion years ago." },
+  { name:"The Sun", km:AU, icon:"sun", manmade:false,
+    fact:"This distance is so fundamental to astronomy it has its own unit: the Astronomical Unit. Light leaving the Sun right now takes about 8 minutes and 20 seconds to reach you." },
+  { name:"The Tesla Roadster", km:1.3*AU, icon:"probe", manmade:true,
+    fact:"Launched on SpaceX's first Falcon Heavy in 2018, a cherry-red Roadster with a mannequin named Starman still loops around the Sun on a wide orbit that occasionally crosses Mars's path." },
+  { name:"Mars' Orbit", km:227900000, icon:"planet", manmade:false,
+    fact:"Even at its closest, a radio signal takes over 3 minutes to reach Mars, and over 20 at its farthest. Driving a rover here in real time is simply impossible." },
+  { name:"Jupiter", km:778500000, icon:"planet", manmade:false,
+    fact:"Jupiter is so massive that it and the Sun orbit a shared point of gravity just outside the Sun's own surface. Its Great Red Spot storm is wider than Earth." },
+  { name:"Saturn", km:1434000000, icon:"ringplanet", manmade:false,
+    fact:"Saturn's rings are made of billions of ice and rock fragments — some the size of a grain of sand, some the size of a house — spread across a disk 280,000 km wide but only meters thick." },
+  { name:"Neptune", km:4495000000, icon:"planet", manmade:false,
+    fact:"The outermost official planet was found not by telescope but by mathematics — its gravity was tugging on Uranus's orbit before anyone had actually seen it." },
+  { name:"New Horizons", km:60*AU, icon:"probe", manmade:true,
+    fact:"After its historic 2015 flyby of Pluto, New Horizons kept flying outward. It's now deep in the Kuiper Belt, roughly 60 times farther from the Sun than Earth is (distance approximate, as of 2026)." },
+  { name:"Pioneer 11", km:103*AU, icon:"probe", manmade:true,
+    fact:"Launched in 1973, Pioneer 11 flew past Jupiter and Saturn before falling silent in 1995. It's still coasting outward in silence, over 100 times Earth's distance from the Sun (approximate)." },
+  { name:"Pioneer 10", km:132*AU, icon:"probe", manmade:true,
+    fact:"Pioneer 10 carries a gold plaque etched with a man, a woman, and a map back to Earth — a message in a bottle for whoever might find it, adrift for millions of years (distance approximate)." },
+  { name:"Voyager 2", km:137*AU, icon:"probe", manmade:true,
+    fact:"The only spacecraft to have visited Uranus and Neptune up close, Voyager 2 crossed into interstellar space in 2018, trailing just behind its twin (distance approximate, as of 2026)." },
+  { name:"Voyager 1", km:165*AU, icon:"probe", manmade:true,
+    fact:"Launched in 1977, Voyager 1 is the most distant human-made object in existence. It's now in interstellar space, and its signals take over 22 hours to reach Earth (distance approximate, as of 2026)." },
+  { name:"The Oort Cloud", km:2000*AU, icon:"oort", manmade:false,
+    fact:"A vast shell of icy debris left over from the solar system's formation. Some comets that visit us fall from here — a journey that can take millions of years." },
+  { name:"Proxima Centauri", km:4.2465*LY, icon:"star", manmade:false,
+    fact:"The nearest star to our Sun. Its light left over four years before reaching your eyes tonight — and at Voyager's speed, getting there would take about 75,000 years." },
+  { name:"The Center of the Milky Way", km:26000*LY, icon:"galaxy", manmade:false,
+    fact:"Our galaxy's core hides a supermassive black hole four million times heavier than the Sun. The light reaching you from here left before humans invented writing." },
+  { name:"The Andromeda Galaxy", km:2500000*LY, icon:"galaxy", manmade:false,
+    fact:"The nearest major galaxy to our own, and the most distant thing visible to the naked eye. It's on a slow collision course with the Milky Way, arriving in about 4 billion years." },
+  { name:"The Edge of the Observable Universe", km:46.5e9*LY, icon:"universe", manmade:false,
+    fact:"Not the edge of the universe itself — just the edge of what light has had time to reach us since the Big Bang. This boundary is farther away than the universe is old." }
+];
+
+const ZONES = [
+  { max:100, label:"Earth's atmosphere" },
+  { max:1e5, label:"Near-Earth orbit" },
+  { max:5e5, label:"Cislunar space" },
+  { max:2e9, label:"The inner solar system" },
+  { max:1e12, label:"The outer solar system" },
+  { max:1e14, label:"Interstellar space" },
+  { max:1e18, label:"The Milky Way" },
+  { max:1e21, label:"Intergalactic space" },
+  { max:Infinity, label:"The observable universe" }
+];
+
+function formatDistance(km){
+  if (km < 1000) return `${Math.round(km).toLocaleString()} km`;
+  if (km < 1e6) return `${(km/1000).toFixed(1)} thousand km`;
+  if (km < AU*0.3) return `${(km/1e6).toFixed(1)} million km`;
+  if (km < LY*0.1) return `${(km/AU).toFixed(1)} AU`;
+  return `${(km/LY).toFixed(2)} light-years`;
+}
+function zoneLabel(km){
+  for (const z of ZONES) if (km <= z.max) return z.label;
+  return ZONES[ZONES.length-1].label;
+}
+
+// ---------- Build milestone sections ----------
+const main = document.querySelector('main');
+const outroSection = document.getElementById('outro-section');
+MILESTONES.forEach((m, i) => {
+  const sec = document.createElement('section');
+  sec.className = 'milestone';
+  sec.dataset.index = i;
+  sec.innerHTML = `
+    <div class="milestone-content">
+      <div class="icon-wrap">${ICONS[m.icon]}</div>
+      <div class="milestone-dist">${formatDistance(m.km)} from Earth${m.manmade ? ' &middot; <span class="badge">man-made</span>' : ''}</div>
+      <h2>${m.name}</h2>
+      <p>${m.fact}</p>
+    </div>`;
+  main.insertBefore(sec, outroSection);
+});
+outroSection.style.display = 'flex';
+
+// reveal-on-scroll for milestone content
+const revealObserver = new IntersectionObserver((entries)=>{
+  entries.forEach(entry=>{
+    if (entry.isIntersecting) entry.target.classList.add('in-view');
+  });
+}, { threshold: 0.3 });
+document.querySelectorAll('.milestone-content').forEach(el=>revealObserver.observe(el));
+
+// ---------- Trajectory bar ticks ----------
+const trajectory = document.getElementById('trajectory');
+const trajDot = document.getElementById('traj-dot');
+const logMin = Math.log10(MILESTONES[0].km);
+const logMax = Math.log10(MILESTONES[MILESTONES.length-1].km);
+function pctForKm(km){
+  const clamped = Math.max(MILESTONES[0].km, Math.min(km, MILESTONES[MILESTONES.length-1].km));
+  return ((Math.log10(clamped) - logMin) / (logMax - logMin)) * 100;
+}
+MILESTONES.forEach(m=>{
+  const tick = document.createElement('div');
+  tick.className = 'tick';
+  tick.style.top = pctForKm(m.km) + '%';
+  trajectory.appendChild(tick);
+});
+
+// ---------- Scroll-driven readout ----------
+const hudValue = document.getElementById('hud-value');
+const hudZone = document.getElementById('hud-zone');
+const atmosphere = document.getElementById('atmosphere');
+const milestoneEls = Array.from(document.querySelectorAll('.milestone'));
+const restartBtn = document.getElementById('restart-btn');
+restartBtn.addEventListener('click', ()=> window.scrollTo({top:0, behavior:'smooth'}));
+
+let sectionMeta = [];
+function computeMeta(){
+  sectionMeta = milestoneEls.map((el, i)=>{
+    const rect = el.getBoundingClientRect();
+    const top = rect.top + window.scrollY;
+    return { top, height: rect.height, km: MILESTONES[i].km, name: MILESTONES[i].name };
+  });
+}
+computeMeta();
+window.addEventListener('resize', computeMeta);
+
+function lerp(a,b,t){ return a + (b-a)*t; }
+function logLerp(a,b,t){
+  if (a <= 0) return lerp(a,b,t);
+  return Math.pow(10, lerp(Math.log10(a), Math.log10(b), t));
+}
+
+let ticking = false;
+function onScroll(){
+  if (ticking) return;
+  ticking = true;
+  requestAnimationFrame(()=>{
+    const scrollY = window.scrollY;
+    const viewportH = window.innerHeight;
+    const refY = scrollY + viewportH * 0.5;
+
+    let km = 0;
+    let zoneName = "Earth's surface";
+
+    if (sectionMeta.length && refY < sectionMeta[0].top){
+      const t = Math.max(0, refY / sectionMeta[0].top);
+      km = lerp(0, sectionMeta[0].km, Math.min(t,1));
+      zoneName = zoneLabel(km);
+    } else if (sectionMeta.length){
+      let idx = sectionMeta.length - 1;
+      for (let i=0; i<sectionMeta.length; i++){
+        const s = sectionMeta[i];
+        if (refY >= s.top && refY < s.top + s.height){ idx = i; break; }
+        if (refY < s.top){ idx = Math.max(0, i-1); break; }
+      }
+      const s = sectionMeta[idx];
+      const next = sectionMeta[idx+1];
+      const localT = Math.max(0, Math.min(1, (refY - s.top) / s.height));
+      km = next ? logLerp(s.km, next.km, localT) : s.km;
+      zoneName = zoneLabel(km);
+    }
+
+    hudValue.textContent = formatDistance(km);
+    hudZone.textContent = zoneName;
+    trajDot.style.top = pctForKm(km) + '%';
+
+    const fadeDistance = viewportH * 1.15;
+    atmosphere.style.opacity = Math.max(0, 1 - scrollY / fadeDistance);
+
+    ticking = false;
+  });
+}
+window.addEventListener('scroll', onScroll, { passive:true });
+onScroll();
+
+// ---------- Starfield ----------
+const canvas = document.getElementById('stars');
+const ctx = canvas.getContext('2d');
+let stars = [];
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function resizeCanvas(){
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  const count = Math.floor((window.innerWidth * window.innerHeight) / 3500);
+  stars = Array.from({length: count}, ()=>({
+    x: Math.random()*canvas.width,
+    y: Math.random()*canvas.height,
+    r: Math.random()*1.3 + 0.3,
+    phase: Math.random()*Math.PI*2,
+    speed: Math.random()*0.02 + 0.008,
+    base: Math.random()*0.5 + 0.3
+  }));
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+
+function docProgress(){
+  const scrollable = document.documentElement.scrollHeight - window.innerHeight;
+  return scrollable > 0 ? Math.min(1, Math.max(0, window.scrollY / scrollable)) : 0;
+}
+
+let t = 0;
+function drawStars(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  const brightnessMultiplier = 0.45 + docProgress()*0.65;
+  const drift = (window.scrollY * 0.03) % canvas.height;
+  for (const s of stars){
+    let y = s.y + drift;
+    if (y > canvas.height) y -= canvas.height;
+    const twinkle = reduceMotion ? 0 : Math.sin(t*s.speed*10 + s.phase) * 0.35;
+    const alpha = Math.max(0, Math.min(1, (s.base + twinkle) * brightnessMultiplier));
+    ctx.beginPath();
+    ctx.arc(s.x, y, s.r, 0, Math.PI*2);
+    ctx.fillStyle = `rgba(232,236,241,${alpha})`;
+    ctx.fill();
+  }
+  t += 1;
+  requestAnimationFrame(drawStars);
+}
+drawStars();
+</script>
+</body>
+</html>
